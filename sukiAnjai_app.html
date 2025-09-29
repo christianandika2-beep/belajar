@@ -1,0 +1,466 @@
+
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUKI - Aplikasi Pemesanan Mobil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #1e293b;
+        }
+        .container {
+            max-width: 420px;
+            padding: 1.5rem;
+            margin: auto;
+            min-height: 100vh;
+        }
+        input, select, button, textarea {
+            transition: all 0.2s ease-in-out;
+            border-radius: 0.5rem;
+        }
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+    <!-- Konten Utama Aplikasi -->
+    <div class="container bg-white rounded-xl shadow-lg">
+        <h1 class="text-3xl font-bold text-center mb-2 text-indigo-700">SUKI</h1>
+        <p class="text-center text-sm mb-6 text-gray-500">Pesan mobil kantor dengan mudah.</p>
+
+        <!-- Bagian Notifikasi Status Pemesanan -->
+        <div id="status-notification" class="hidden p-4 rounded-lg mb-6 text-center transition-all duration-300"></div>
+
+        <!-- Daftar Mobil yang Tersedia -->
+        <div class="mb-6 border-b pb-4">
+            <h2 class="text-lg font-semibold mb-3 text-gray-800">Status Ketersediaan Mobil</h2>
+            <div id="car-list" class="space-y-2">
+                <!-- Konten daftar mobil akan diisi oleh JavaScript -->
+            </div>
+        </div>
+
+        <!-- Daftar Pemesanan Aktif -->
+        <div class="mb-8 border-b pb-4">
+            <h2 class="text-lg font-semibold mb-3 text-gray-800">Daftar Pemesanan Aktif</h2>
+            <div id="active-bookings" class="space-y-2">
+                <!-- Konten daftar pemesanan aktif akan diisi oleh JavaScript -->
+                <p class="text-center text-gray-400 text-sm italic">Memuat data...</p>
+            </div>
+        </div>
+
+        <!-- Form Pemesanan -->
+        <div id="booking-form" class="space-y-6">
+            <h2 class="text-xl font-bold text-indigo-600">Formulir Pemesanan</h2>
+            <div class="form-group">
+                <label for="car-type" class="block text-gray-700 mb-2">Jenis Mobil</label>
+                <select id="car-type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="" disabled selected>Pilih jenis mobil</option>
+                    <option value="sedan">Sedan</option>
+                    <option value="mpv">MPV</option>
+                    <option value="suv">SUV</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="block text-gray-700 mb-2">Waktu Pemesanan</label>
+                <div class="flex items-center space-x-4">
+                    <input type="time" id="start-time" class="w-1/2 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <span class="text-gray-500 font-semibold">s.d.</span>
+                    <input type="time" id="end-time" class="w-1/2 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="block text-gray-700 mb-2">Nama pengguna Kendaraan</label>
+                <div id="booker-names" class="space-y-2">
+                    <input type="text" class="booker-name w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Masukan Nama Pengguna Kendaraan" required>
+                </div>
+                <button onclick="addBooker()" class="mt-2 w-full text-indigo-600 font-semibold py-2 rounded-lg border-2 border-indigo-600 hover:bg-indigo-600 hover:text-white transition-colors duration-200">
+                    + Tambah Nama Pengguna Kendaraan
+                </button>
+            </div>
+
+            <div class="form-group">
+                <label for="notes" class="block text-gray-700 mb-2">Catatan Tambahan</label>
+                <textarea id="notes" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Misalnya: Kebutuhan meeting, perjalanan dinas"></textarea>
+            </div>
+
+            <button id="submit-button" onclick="handleBooking()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-lg shadow-md hover:bg-indigo-700 transition-colors duration-200">
+                Cek Ketersediaan & Pesan
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Pesan (digunakan untuk validasi) -->
+    <div id="modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-80">
+            <h3 id="modal-title" class="text-xl font-bold mb-4"></h3>
+            <p id="modal-text" class="text-gray-700 mb-4"></p>
+            <button onclick="closeModal()" class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <svg class="animate-spin h-10 w-10 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+    </div>
+
+    <script>
+        // --- DATA MOBIL (Initial Data) ---
+        const INITIAL_CARS = [
+            { id: 'sedan-1', type: 'sedan' },
+            { id: 'sedan-2', type: 'sedan' },
+            { id: 'mpv-1', type: 'mpv' },
+            { id: 'suv-1', type: 'suv' },
+            { id: 'suv-2', type: 'suv' },
+        ];
+
+        // --- FUNGSI UTILITY & PENYIMPANAN DATA (Local Storage) ---
+
+        // Memuat semua pemesanan aktif dari Local Storage
+        function loadBookings() {
+            try {
+                const data = localStorage.getItem('sukiBookings');
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                console.error("Gagal memuat data dari Local Storage:", e);
+                return [];
+            }
+        }
+
+        // Menyimpan pemesanan ke Local Storage
+        function saveBookings(bookings) {
+            try {
+                localStorage.setItem('sukiBookings', JSON.stringify(bookings));
+            } catch (e) {
+                console.error("Gagal menyimpan data ke Local Storage:", e);
+            }
+        }
+
+        // Menghasilkan ID unik sederhana
+        function generateId() {
+            return '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // Fungsi Helper untuk mendapatkan nama mobil yang mudah dibaca
+        function getCarName(type) {
+            switch(type) {
+                case 'sedan': return 'Sedan';
+                case 'mpv': return 'MPV';
+                case 'suv': return 'SUV';
+                default: return 'Tidak Diketahui';
+            }
+        }
+
+        // Fungsi untuk memeriksa apakah dua rentang waktu tumpang tindih
+        function isTimeOverlap(start1Str, end1Str, start2Str, end2Str) {
+            // Konversi waktu HH:MM menjadi jumlah menit dari tengah malam (00:00)
+            const timeToMinutes = (timeStr) => {
+                const [h, m] = timeStr.split(':').map(Number);
+                return h * 60 + m;
+            };
+
+            let start1 = timeToMinutes(start1Str);
+            let end1 = timeToMinutes(end1Str);
+            let start2 = timeToMinutes(start2Str);
+            let end2 = timeToMinutes(end2Str);
+
+            // Jika waktu berakhir lebih kecil dari waktu mulai, berarti melewati tengah malam (simulasi 24 jam)
+            if (end1 < start1) end1 += 24 * 60;
+            if (end2 < start2) end2 += 24 * 60;
+
+            // Cek tumpang tindih (Overlap jika Start1 < End2 AND End1 > Start2)
+            return (start1 < end2 && end1 > start2);
+        }
+
+        // --- LOGIKA UTAMA APLIKASI ---
+
+        // Fungsi untuk menghitung status ketersediaan semua mobil
+        function getCarStatuses() {
+            const bookings = loadBookings();
+            const nowTime = new Date().toTimeString().split(' ')[0].substring(0, 5); // Format HH:MM
+            
+            // Filter pemesanan yang masih aktif (belum selesai)
+            const activeBookings = bookings.filter(booking => 
+                isTimeOverlap(booking.startTime, booking.endTime, nowTime, nowTime)
+            );
+            
+            // Buat peta (map) mobil yang sedang digunakan
+            const bookedCarIds = new Map();
+            activeBookings.forEach(booking => {
+                bookedCarIds.set(booking.carId, booking);
+            });
+
+            // Hitung status untuk setiap mobil
+            const carStatuses = INITIAL_CARS.map(car => {
+                const booking = bookedCarIds.get(car.id);
+                if (booking) {
+                    return {
+                        ...car,
+                        isAvailable: false,
+                        status: 'Sedang digunakan',
+                        bookingDetails: booking
+                    };
+                }
+                return {
+                    ...car,
+                    isAvailable: true,
+                    status: 'Tersedia',
+                    bookingDetails: null
+                };
+            });
+
+            return { carStatuses, activeBookings };
+        }
+
+        // Fungsi untuk mengecek ketersediaan mobil untuk pemesanan baru
+        function checkAvailabilityForNewBooking(carType, startTimeStr, endTimeStr) {
+            const bookings = loadBookings();
+            
+            // 1. Filter mobil berdasarkan jenis
+            const carsOfType = INITIAL_CARS.filter(car => car.type === carType);
+            
+            let availableCarId = null;
+
+            for (const car of carsOfType) {
+                let isCarBooked = false;
+                
+                // 2. Cek apakah mobil ini sudah dipesan pada waktu yang diminta
+                for (const booking of bookings) {
+                    if (booking.carId === car.id) {
+                        // Periksa tumpang tindih
+                        if (isTimeOverlap(startTimeStr, endTimeStr, booking.startTime, booking.endTime)) {
+                            isCarBooked = true;
+                            break;
+                        }
+                    }
+                }
+
+                // Jika mobil tidak dipesan pada waktu yang diminta, maka mobil ini tersedia
+                if (!isCarBooked) {
+                    availableCarId = car.id;
+                    break;
+                }
+            }
+
+            return availableCarId;
+        }
+
+        // --- RENDER TAMPILAN (UI) ---
+
+        // Menampilkan daftar mobil dan statusnya
+        function renderCarList(carStatuses) {
+            const carListDiv = document.getElementById('car-list');
+            if (carStatuses.length === 0) {
+                carListDiv.innerHTML = '<p class="text-center text-gray-400 text-sm italic">Data mobil tidak ditemukan.</p>';
+                return;
+            }
+            
+            carListDiv.innerHTML = carStatuses.map(car => {
+                const statusClass = car.isAvailable ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const statusText = car.isAvailable ? 'Tersedia' : 'Sedang digunakan';
+                
+                return `
+                    <div class="p-3 rounded-lg flex justify-between items-center ${statusClass} shadow-sm">
+                        <span class="font-medium">${getCarName(car.type)} (${car.id})</span>
+                        <span class="font-bold">${statusText}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // Menampilkan daftar pemesanan aktif
+        function renderActiveBookings(activeBookings) {
+            const activeBookingsDiv = document.getElementById('active-bookings');
+            if (activeBookings.length === 0) {
+                activeBookingsDiv.innerHTML = '<p class="text-center text-gray-400 text-sm italic">Belum ada pemesanan aktif saat ini.</p>';
+                return;
+            }
+
+            activeBookingsDiv.innerHTML = activeBookings.map(booking => {
+                return `
+                    <div class="p-3 rounded-lg bg-gray-100 border-l-4 border-indigo-500 shadow-sm">
+                        <p class="font-semibold text-indigo-800">${booking.bookers.join(', ')}</p>
+                        <p class="text-sm text-gray-600">Mobil: ${getCarName(booking.carType)} (${booking.carId})</p>
+                        <p class="text-sm text-gray-600">Waktu: ${booking.startTime} - ${booking.endTime}</p>
+                        ${booking.notes ? `<p class="text-xs text-gray-500 italic mt-1">Catatan: ${booking.notes}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Fungsi untuk menambahkan input nama pemesan baru
+        window.addBooker = function() {
+            const bookerNamesDiv = document.getElementById('booker-names');
+            const newDiv = document.createElement('div');
+            newDiv.classList.add('flex', 'items-center', 'space-x-2', 'booker-input-group');
+            newDiv.innerHTML = `
+                <input type="text" class="booker-name w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Masukan Nama Pengguna Kendaraan" required>
+                <button onclick="removeBooker(this)" class="bg-red-500 text-white font-bold py-1 px-3 rounded-lg hover:bg-red-600 transition-colors duration-200" title="Hapus pemesan">-</button>
+            `;
+            bookerNamesDiv.appendChild(newDiv);
+        }
+
+        // Fungsi untuk menghapus input nama pemesan
+        window.removeBooker = function(button) {
+            const inputGroup = button.parentNode;
+            inputGroup.remove();
+        }
+
+        // --- FUNGSI VALIDASI & PEMESANAN ---
+
+        // Fungsi untuk menangani proses booking
+        window.handleBooking = function() {
+            const carType = document.getElementById('car-type').value;
+            const startTimeStr = document.getElementById('start-time').value;
+            const endTimeStr = document.getElementById('end-time').value;
+            const notes = document.getElementById('notes').value.trim();
+            const bookerInputs = document.querySelectorAll('.booker-name');
+            const bookers = Array.from(bookerInputs).map(input => input.value.trim()).filter(name => name.length > 0);
+
+            // 1. Validasi Input
+            if (!carType || !startTimeStr || !endTimeStr || bookers.length === 0) {
+                showMessage('Peringatan!', 'Harap lengkapi Jenis Mobil, Waktu Pemesanan, dan minimal satu Nama Pengguna Kendaraan.');
+                return;
+            }
+
+            if (startTimeStr === endTimeStr) {
+                showMessage('Peringatan!', 'Waktu mulai dan waktu selesai tidak boleh sama.');
+                return;
+            }
+            
+            // Tampilkan loading overlay
+            document.getElementById('loading-overlay').classList.remove('hidden');
+
+            // 2. Simulasi Pengecekan Ketersediaan
+            setTimeout(() => {
+                const availableCarId = checkAvailabilityForNewBooking(carType, startTimeStr, endTimeStr);
+                
+                document.getElementById('loading-overlay').classList.add('hidden');
+
+                if (availableCarId) {
+                    // 3. Buat dan Simpan Pemesanan
+                    const newBooking = {
+                        id: generateId(),
+                        carId: availableCarId,
+                        carType: carType,
+                        startTime: startTimeStr,
+                        endTime: endTimeStr,
+                        bookers: bookers,
+                        notes: notes,
+                        timestamp: new Date().toISOString()
+                    };
+                    
+                    const bookings = loadBookings();
+                    bookings.push(newBooking);
+                    saveBookings(bookings);
+                    
+                    // 4. Update UI dan Notifikasi Sukses
+                    updateUI();
+                    displayStatusNotification(newBooking, true);
+                    resetForm();
+
+                } else {
+                    // 5. Notifikasi Gagal
+                    displayStatusNotification({ carType: carType }, false);
+                }
+            }, 1000); // Penundaan 1 detik untuk simulasi proses
+        }
+
+        // Fungsi untuk menampilkan notifikasi status pemesanan
+        function displayStatusNotification(booking, success) {
+            const form = document.getElementById('booking-form');
+            const notification = document.getElementById('status-notification');
+
+            form.classList.add('hidden');
+            notification.classList.remove('hidden');
+
+            const statusClass = success ? 'bg-green-100 text-green-800 border-green-400' : 'bg-red-100 text-red-800 border-red-400';
+            const statusText = success ? 'Berhasil! Mobil tersedia untuk pemesanan Anda.' : 'Mohon maaf, mobil sedang digunakan pada waktu tersebut.';
+            const carInfo = success ? `<li><strong>ID Mobil:</strong> ${booking.carId}</li>` : '';
+
+            notification.className = `p-4 rounded-lg mb-6 text-center transition-all duration-300 border-2 ${statusClass}`;
+            notification.innerHTML = `
+                <p class="font-bold text-lg mb-2">${statusText}</p>
+                <ul class="mt-4 text-left list-disc list-inside text-sm">
+                    <li><strong>Jenis Mobil:</strong> ${getCarName(booking.carType)}</li>
+                    ${success ? `<li><strong>Waktu Pemesanan:</strong> ${booking.startTime} - ${booking.endTime}</li>` : ''}
+                    ${success ? `<li><strong>Pengguna:</strong> ${booking.bookers.join(', ')}</li>` : ''}
+                    ${carInfo}
+                </ul>
+                <button onclick="hideStatusNotificationAndShowForm()" class="mt-4 w-full text-indigo-600 font-semibold py-2 rounded-lg border-2 border-indigo-600 hover:bg-indigo-600 hover:text-white transition-colors duration-200">
+                    Buat Pesanan Baru
+                </button>
+            `;
+            
+            // Sembunyikan notifikasi setelah 5 detik
+            setTimeout(() => {
+                hideStatusNotificationAndShowForm();
+            }, 5000);
+        }
+
+        // Fungsi untuk menyembunyikan notifikasi dan menampilkan formulir kembali
+        window.hideStatusNotificationAndShowForm = function() {
+            document.getElementById('booking-form').classList.remove('hidden');
+            document.getElementById('status-notification').classList.add('hidden');
+        }
+
+        // Fungsi untuk me-reset form
+        function resetForm() {
+            document.getElementById('car-type').value = '';
+            document.getElementById('start-time').value = '';
+            document.getElementById('end-time').value = '';
+            document.getElementById('notes').value = '';
+            const bookerNamesDiv = document.getElementById('booker-names');
+            bookerNamesDiv.innerHTML = `<input type="text" class="booker-name w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Masukan Nama Pengguna Kendaraan" required>`;
+        }
+        
+        // Fungsi utama untuk memperbarui seluruh UI
+        function updateUI() {
+            const { carStatuses, activeBookings } = getCarStatuses();
+            renderCarList(carStatuses);
+            renderActiveBookings(activeBookings);
+        }
+
+        // Fungsi untuk menampilkan pesan pop-up (modal)
+        function showMessage(title, text) {
+            const modal = document.getElementById('modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalText = document.getElementById('modal-text');
+            modalTitle.textContent = title;
+            modalText.textContent = text;
+            modal.classList.remove('hidden');
+        }
+
+        // Fungsi untuk menutup modal
+        window.closeModal = function() {
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        // Panggil fungsi inisialisasi dan pembaruan berkala saat halaman dimuat
+        window.onload = function() {
+            updateUI();
+            // Perbarui UI setiap 30 detik untuk mengecek waktu selesai pemesanan
+            setInterval(updateUI, 30000); 
+        };
+    </script>
+</body>
+</html>
